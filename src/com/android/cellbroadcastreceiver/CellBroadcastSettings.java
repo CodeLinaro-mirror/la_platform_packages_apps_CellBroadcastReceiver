@@ -38,7 +38,8 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Switch;
+import android.widget.CompoundButton;
+import android.widget.CompoundButton.OnCheckedChangeListener;
 
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import androidx.preference.ListPreference;
@@ -53,7 +54,6 @@ import com.android.internal.annotations.VisibleForTesting;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
 import com.android.settingslib.widget.MainSwitchPreference;
-import com.android.settingslib.widget.OnMainSwitchChangeListener;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -154,7 +154,8 @@ public class CellBroadcastSettings extends CollapsingToolbarBaseActivity {
     public static final String KEY_EMERGENCY_ALERT_HISTORY = "emergency_alert_history";
 
     // For top introduction info
-    private static final String KEY_PREFS_TOP_INTRO = "alert_prefs_top_intro";
+    @VisibleForTesting
+    public static final String KEY_PREFS_TOP_INTRO = "alert_prefs_top_intro";
 
     // Whether to receive alert in second language code
     public static final String KEY_RECEIVE_CMAS_IN_SECOND_LANGUAGE =
@@ -167,7 +168,8 @@ public class CellBroadcastSettings extends CollapsingToolbarBaseActivity {
     public static final String ANY_PREFERENCE_CHANGED_BY_USER = "any_preference_changed_by_user";
 
     // Resource cache per operator
-    private static final Map<String, Resources> sResourcesCacheByOperator = new HashMap<>();
+    @VisibleForTesting
+    public static final Map<String, Resources> sResourcesCacheByOperator = new HashMap<>();
     private static final Object sCacheLock = new Object();
 
     // Intent sent from cellbroadcastreceiver to notify cellbroadcastservice that area info update
@@ -470,10 +472,10 @@ public class CellBroadcastSettings extends CollapsingToolbarBaseActivity {
                 if (mMasterToggle instanceof MainSwitchPreference) {
                     MainSwitchPreference mainSwitchPreference =
                             (MainSwitchPreference) mMasterToggle;
-                    final OnMainSwitchChangeListener mainSwitchListener =
-                            new OnMainSwitchChangeListener() {
+                    final OnCheckedChangeListener mainSwitchListener =
+                            new OnCheckedChangeListener() {
                         @Override
-                        public void onSwitchChanged(Switch switchView, boolean isChecked) {
+                        public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                             setAlertsEnabled(isChecked);
                             onPreferenceChangedByUser(getContext());
                         }
