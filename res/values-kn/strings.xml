@@ -99,7 +99,7 @@
     <string name="enable_alert_vibrate_title" msgid="5421032189422312508">"ವೈಬ್ರೇಷನ್‌"</string>
     <string name="enable_alert_vibrate_summary" msgid="4733669825477146614"></string>
     <string name="override_dnd_title" msgid="5120805993144214421">"ಅಲರ್ಟ್‌ಗಳನ್ನು ಗರಿಷ್ಠ ವಾಲ್ಯೂಮ್‌ನಲ್ಲಿ ಪ್ಲೇ ಮಾಡಿ"</string>
-    <string name="override_dnd_summary" msgid="8760249766972256385">"ಅಡಚಣೆ ಮಾಡಬೇಡಿ, ಇತರ ವಾಲ್ಯೂಮ್ ಸೆಟ್ಟಿಂಗ್ ನಿರ್ಲಕ್ಷಿಸಿ. ಆಫ್ ಮಾಡಿದಾಗ, ಅತ್ಯಂತ ಗಂಭೀರವಾದ ಅಲರ್ಟ್‌ಗಳು ಪೂರ್ಣ ವಾಲ್ಯೂಮ್‌ನಲ್ಲಿ ಧ್ವನಿಸಬಹುದು."</string>
+    <string name="override_dnd_summary" msgid="8760249766972256385">"ಅಡಚಣೆ ಮಾಡಬೇಡಿ, ಇತರ ವಾಲ್ಯೂಮ್ ಸೆಟ್ಟಿಂಗ್ ನಿರ್ಲಕ್ಷಿಸಿ. ಆಫ್ ಮಾಡಿದಾಗ, ಅತ್ಯಂತ ಗಂಭೀರ ಅಲರ್ಟ್‌ಗಳು ಪೂರ್ಣ ವಾಲ್ಯೂಮ್‌ನಲ್ಲಿ ಸೌಂಡ್ ಮಾಡಬಹುದು."</string>
     <string name="enable_area_update_info_alerts_title" msgid="3442042268424617226">"ಪ್ರದೇಶ ಅಪ್‌ಡೇಟ್‌ ಪ್ರಸಾರಗಳು"</string>
     <string name="enable_area_update_info_alerts_summary" msgid="6437816607144264910">"ಸಿಮ್ ಸ್ಥಿತಿಯಲ್ಲಿ ಅಪ್‌ಡೇಟ್‌‌ ಮಾಹಿತಿಯನ್ನು ತೋರಿಸಿ"</string>
     <string name="cmas_category_heading" msgid="3923503130776640717">"ಎಚ್ಚರಿಕೆ ವಿಭಾಗ:"</string>
@@ -170,7 +170,7 @@
     <string name="message_coordinates" msgid="356333576818059052">"ನಿರ್ದೇಶಾಂಕಗಳು:"</string>
     <string name="maximum_waiting_time" msgid="3504809124079381356">"ಗರಿಷ್ಠ ಕಾಯುವ ಸಮಯ:"</string>
     <string name="seconds" msgid="141450721520515025">"ಸೆಕೆಂಡುಗಳು"</string>
-    <string name="message_copied" msgid="6922953753733166675">"ಸಂದೇಶವನ್ನು ನಕಲಿಸಲಾಗಿದೆ"</string>
+    <string name="message_copied" msgid="6922953753733166675">"ಸಂದೇಶವನ್ನು ಕಾಪಿ ಮಾಡಲಾಗಿದೆ"</string>
     <string name="top_intro_default_text" msgid="1922926733152511202"></string>
     <string name="top_intro_roaming_text" msgid="5250650823028195358">"ನೀವು ರೋಮಿಂಗ್‌ನಲ್ಲಿರುವಾಗ ಅಥವಾ ಸಕ್ರಿಯ SIM ಕಾರ್ಡ್ ಅನ್ನು ಹೊಂದಿಲ್ಲದಿದ್ದರೆ, ಈ ಸೆಟ್ಟಿಂಗ್‌ನಲ್ಲಿ ಸೇರಿಸದ ಕೆಲವು ಅಲರ್ಟ್‌ಗಳನ್ನು ನೀವು ಸ್ವೀಕರಿಸಬಹುದು"</string>
     <string name="notification_cb_settings_changed_title" msgid="8404224790323899805">"ನಿಮ್ಮ ಸೆಟ್ಟಿಂಗ್‌ಗಳು ಬದಲಾಗಿವೆ"</string>
