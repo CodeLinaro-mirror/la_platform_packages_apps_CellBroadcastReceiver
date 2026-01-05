@@ -51,6 +51,7 @@ import android.os.Handler;
 import android.os.Message;
 import android.os.PowerManager;
 import android.provider.Telephony;
+import android.telephony.CbGeoUtils.Geometry;
 import android.telephony.SmsCbCmasInfo;
 import android.telephony.SmsCbMessage;
 import android.text.Spannable;
@@ -81,6 +82,7 @@ import androidx.preference.PreferenceManager;
 
 import com.android.cellbroadcastreceiver.CellBroadcastChannelManager.CellBroadcastChannelRange;
 import com.android.cellbroadcastreceiver.flags.Flags;
+import com.android.cellbroadcastservice.CellBroadcastMetrics;
 import com.android.internal.annotations.VisibleForTesting;
 
 import java.lang.annotation.Retention;
@@ -91,6 +93,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -101,6 +104,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public class CellBroadcastAlertDialog extends Activity implements
         CellBroadcastAlertButtonManager.OnTranslateButtonClickListener ,
+        CellBroadcastAlertButtonManager.OnMapButtonClickListener,
         CellBroadcastTranslateManager.TranslateManagerCallback {
 
     private static final String TAG = "CellBroadcastAlertDialog";
@@ -209,6 +213,9 @@ public class CellBroadcastAlertDialog extends Activity implements
     // for test
     private CellBroadcastTranslateManager mMockTranslateManager;
     private TextView mMessageView;
+    @VisibleForTesting
+    public static Boolean sIsMapFeatureEnabledForTest = null;
+    private boolean mShouldOfferTranslation = false;
 
     /** BroadcastReceiver for screen off events. When screen was off, remove FLAG_TURN_SCREEN_ON to
      * start from a clean state. Otherwise, the window flags from the first alert will be
@@ -561,8 +568,10 @@ public class CellBroadcastAlertDialog extends Activity implements
         LayoutInflater inflater = LayoutInflater.from(this);
         setContentView(inflater.inflate(R.layout.cell_broadcast_alert, null));
         TextView textView = findViewById(R.id.message);
+        if (isTranslateFeatureEnabled() || isMapConfigEnabled()) {
+            mButtonManager = new CellBroadcastAlertButtonManager(this, this, this);
+        }
         if (isTranslateFeatureEnabled()) {
-            mButtonManager = new CellBroadcastAlertButtonManager(this, this);
             mTranslateManager = new CellBroadcastTranslateManager(this, getMainExecutor(), this);
         }
 
@@ -627,6 +636,7 @@ public class CellBroadcastAlertDialog extends Activity implements
             }
             startPulsatingAsNeeded(channelManager
                     .getCellBroadcastChannelRangeFromMessage(message));
+            updateButtons(message);
         }
     }
 
@@ -659,6 +669,7 @@ public class CellBroadcastAlertDialog extends Activity implements
                 mAnimationHandler.startIconAnimation(subId);
             }
             initTranslate(message);
+            updateButtons(message);
         }
         // Some LATAM carriers mandate to disable navigation bars, quick settings etc when alert
         // dialog is showing. This is to make sure users to ack the alert before switching to
@@ -825,7 +836,10 @@ public class CellBroadcastAlertDialog extends Activity implements
     public void onLanguageDetectionCompleted(Optional<ULocale> detectedLocaleOptional) {
         // Only call the translation offer logic if a detected language exists.
         // If the Optional is empty, do nothing.
-        detectedLocaleOptional.ifPresent(this::offerTranslation);
+        detectedLocaleOptional.ifPresent(sourceLocale -> {
+            offerTranslation(sourceLocale);
+            updateButtons(getLatestMessage());
+        });
     }
 
     /**
@@ -853,15 +867,32 @@ public class CellBroadcastAlertDialog extends Activity implements
                 targetLocale.getLanguage());
 
         // Configure the visibility of the translation button.
-        getButtonManager().configureButtons(shouldOffer);
+        if (getTranslateManager() != null && getTranslateManager().getSettingsIntent() == null) {
+            shouldOffer = false;
+        }
+        mShouldOfferTranslation = shouldOffer;
 
+        SmsCbMessage message = getLatestMessage();
         if (shouldOffer) {
             Log.d(TAG, "Offering translation from '" + sourceLocale.toLanguageTag()
                     + "' to '" + targetLocale.toLanguageTag() + "'");
             // Request translator initialization.
             getTranslateManager().initializeTranslator(sourceLocale, targetLocale);
+
+            if (message != null) {
+                CellBroadcastReceiverMetrics.getInstance()
+                        .logUxReported(message.getServiceCategory(), true,
+                                false,
+                                CellBroadcastMetrics.ERRTYPE_TRANSLATION_NOT_APPLICABLE);
+            }
         } else {
             Log.d(TAG, "No translation offered: source language is the same as target.");
+            if (message != null) {
+                CellBroadcastReceiverMetrics.getInstance()
+                        .logUxReported(message.getServiceCategory(), false,
+                                false,
+                                CellBroadcastMetrics.ERRTYPE_TRANSLATION_NOT_APPLICABLE);
+            }
         }
     }
 
@@ -878,12 +909,13 @@ public class CellBroadcastAlertDialog extends Activity implements
             getButtonManager().showTranslationInProgress(false);
         }
 
-        if (getLatestMessage() == null || getLatestMessage().getMessageBody() == null) {
+        SmsCbMessage message = getLatestMessage();
+        if (message == null || message.getMessageBody() == null) {
             Log.e(TAG, "onTranslationCompleted: Cannot retrieve the latest message.");
             return;
         }
 
-        final String originalText = getLatestMessage().getMessageBody();
+        final String originalText = message.getMessageBody();
         Log.d(TAG, "onTranslationCompleted: originalMessageText:" + originalText);
         Log.d(TAG, "onTranslationCompleted: translatedText:" + translatedText + " , success:"
                 + success);
@@ -893,12 +925,39 @@ public class CellBroadcastAlertDialog extends Activity implements
             if (getButtonManager() != null) {
                 getButtonManager().onTranslationCompleted();
             }
+            CellBroadcastReceiverMetrics.getInstance()
+                    .logUxReported(message.getServiceCategory(), true,
+                            true, CellBroadcastMetrics.ERRTYPE_TRANSLATION_NONE);
         } else {
-            Log.w(TAG,
-                    "onTranslationCompleted: Translation failed or result is empty. Displaying "
-                            + "original text.");
-            Toast.makeText(getApplicationContext(),
-                    R.string.translation_failed_toast, Toast.LENGTH_SHORT).show();
+            Log.w(TAG, "onTranslationCompleted: Translation failed or result is empty.");
+            showTranslateFailedToast();
+
+            CellBroadcastReceiverMetrics.getInstance()
+                    .logUxReported(message.getServiceCategory(), true,
+                            true, CellBroadcastMetrics.ERRTYPE_TRANSLATION_UNKNOWN);
+        }
+    }
+
+    private void showTranslateFailedToast() {
+        Toast.makeText(getApplicationContext(),
+                R.string.translation_failed_toast, Toast.LENGTH_SHORT).show();
+    }
+
+    /**
+     * Executes the logic for the Positive Button in the Download Language Dialog.
+     * This is split out to be directly testable.
+     */
+    @VisibleForTesting
+    public void handleDownloadLanguagePositiveClick(PendingIntent pendingIntent) {
+        try {
+            startIntentSenderForResult(
+                    pendingIntent.getIntentSender(), 0, null, 0, 0, 0,
+                    null);
+        } catch (IntentSender.SendIntentException | android.content.ActivityNotFoundException e) {
+            Log.e(TAG, "Failed to launch translation settings.", e);
+            showTranslateFailedToast();
+            mShouldOfferTranslation = false;
+            updateButtons(getLatestMessage());
         }
     }
 
@@ -912,19 +971,30 @@ public class CellBroadcastAlertDialog extends Activity implements
                     .setMessage(R.string.download_language_message)
                     .setPositiveButton(R.string.download_language_positive_button,
                             (dialog, which) -> {
-                                try {
-                                    startIntentSenderForResult(
-                                            pendingIntent.getIntentSender(), 0, null, 0, 0, 0,
-                                            null);
-                                } catch (IntentSender.SendIntentException e) {
-                                    Log.e(TAG, "Failed to launch translation settings.", e);
-                                }
+                                handleDownloadLanguagePositiveClick(pendingIntent);
                             })
                     .setNegativeButton(R.string.download_language_negative_button, null)
                     .show();
         } else {
             Log.e(TAG, "Cannot get translation settings activity intent.");
+            showTranslateFailedToast();
+            mShouldOfferTranslation = false;
+            updateButtons(getLatestMessage());
         }
+    }
+
+    /**
+     * Updates the visibility and layout of the action buttons (Map, Translate, Dismiss) based on
+     * the current message content and feature enablement.
+     */
+    @VisibleForTesting
+    public void updateButtons(SmsCbMessage message) {
+        if (getButtonManager() == null) return;
+
+        boolean showTranslate = mShouldOfferTranslation;
+        boolean showMap = isMapFeatureEnabled(message);
+        getButtonManager().configureButtons(showTranslate, showMap);
+        Log.d(TAG, "updateButtons: showTranslate=" + showTranslate + ",showMap=" + showMap);
     }
 
     private boolean isTranslateFeatureEnabled() {
@@ -956,6 +1026,75 @@ public class CellBroadcastAlertDialog extends Activity implements
         boolean isWatch = getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH);
         Log.d(TAG, "isWatch:" + isWatch);
         return isWatch;
+    }
+
+    /**
+     * Handles the click event for the "Map" button.
+     * Extracts geometry information from the latest message and prepares it for launching the map
+     * activity.
+     */
+    @Override
+    public void onMapClick() {
+        SmsCbMessage message = getLatestMessage();
+        List<Geometry> geometries = (message != null) ? message.getGeometries() : null;
+
+        if (geometries != null && !geometries.isEmpty()) {
+            String geoString = CbGeoUtils.encodeGeometriesToString(geometries);
+            if (!TextUtils.isEmpty(geoString)) {
+                CellBroadcastMapLauncher.launchMap(this, message);
+                Log.d(TAG, "onMapClick: launchMap");
+            }
+        } else {
+            Log.e(TAG, "onMapClick: no geometry data found in message");
+        }
+    }
+
+    /**
+     * Determines whether the Map Viewer feature is globally enabled, configured, and applicable to
+     * the message.
+     */
+    @VisibleForTesting
+    public boolean isMapFeatureEnabled(SmsCbMessage message) {
+        return isMapFlagEnabled() && isMapConfigEnabled() && isGeoInfo(message);
+    }
+
+    /**
+     * Checks the value of the global feature flag that controls the Map Viewer feature.
+     */
+    @VisibleForTesting
+    public boolean isMapFlagEnabled() {
+        // Allow tests to override the flag's value.
+        if (sIsMapFeatureEnabledForTest != null) {
+            return sIsMapFeatureEnabledForTest;
+        }
+        Log.d(TAG, "isMapFlagEnabled:" + Flags.enableCellbroadcastMapViewer());
+        return Flags.enableCellbroadcastMapViewer();
+    }
+
+    /**
+     * Checks the device configuration resource (R.bool.enable_map) to determine if the Map Viewer
+     * feature is enabled.
+     */
+    @VisibleForTesting
+    public boolean isMapConfigEnabled() {
+        boolean isMapConfigEnabled = getResources().getBoolean(R.bool.enable_map);
+        Log.d(TAG, "isMapConfigEnabled:" + isMapConfigEnabled);
+        return isMapConfigEnabled;
+    }
+
+    /**
+     * Checks if the given Cell Broadcast message contains non-null geographical information
+     * (geometries).
+     */
+    @VisibleForTesting
+    public boolean isGeoInfo(SmsCbMessage message) {
+        if (message == null) {
+            return false;
+        }
+        boolean isGeoInfoExist =
+                message.getGeometries() != null && !message.getGeometries().isEmpty();
+        Log.d(TAG, "isGeoInfoExist:" + isGeoInfoExist);
+        return isGeoInfoExist;
     }
 
     private void setWindowBottom() {
@@ -1208,23 +1347,22 @@ public class CellBroadcastAlertDialog extends Activity implements
     @VisibleForTesting
     public void initTranslate(SmsCbMessage message) {
         if (!isTranslateFeatureEnabled() || getTranslateManager() == null) {
-            if (getButtonManager() != null) {
-                getButtonManager().configureButtons(false);
-            }
+            mShouldOfferTranslation = false;
             return;
         }
 
+        boolean isTranslationManagerAvailable =
+                getTranslateManager().isTranslationManagerAvailable();
+        boolean canGetSettingsIntent = getTranslateManager().getSettingsIntent() != null;
         boolean canTranslate = isTranslateFeatureEnabled()
                 && !TextUtils.isEmpty(message.getMessageBody())
-                && getTranslateManager().isTranslationManagerAvailable()
-                && getTranslateManager().getSettingsIntent() != null;
-        Log.d(TAG, "initTranslate: isTranslateFeatureEnabled=" + isTranslateFeatureEnabled()
-                + ", TranslateManager.isTranslationManagerAvailable="
-                + getTranslateManager().isTranslationManagerAvailable()
-                + ", TranslateManager.getSettingsIntent="
-                + getTranslateManager().getSettingsIntent());
-        if (!canTranslate && getButtonManager() != null) {
-            getButtonManager().configureButtons(false);
+                && isTranslationManagerAvailable
+                && canGetSettingsIntent;
+        Log.d(TAG, "initTranslate:canTranslate=" + canTranslate + " isTranslateFeatureEnabled="
+                + isTranslateFeatureEnabled() + ", isTranslationManagerAvailable="
+                + isTranslationManagerAvailable + ", canGetSettingsIntent=" + canGetSettingsIntent);
+        if (!canTranslate) {
+            mShouldOfferTranslation = false;
             Log.d(TAG, "initTranslate: Translation prerequisites not met. Hiding button.");
             return;
         }
@@ -1381,6 +1519,7 @@ public class CellBroadcastAlertDialog extends Activity implements
             hideOptOutDialog(); // Hide opt-out dialog when new alert coming
             setFinishAlertOnTouchOutside();
             updateAlertText(getLatestMessage());
+            updateButtons(getLatestMessage());
             // If the new intent was sent from a notification, dismiss it.
             clearNotification(intent);
         } else {
