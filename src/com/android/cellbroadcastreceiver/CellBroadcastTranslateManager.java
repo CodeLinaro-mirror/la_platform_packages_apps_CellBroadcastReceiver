@@ -18,12 +18,16 @@ package com.android.cellbroadcastreceiver;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.icu.util.ULocale;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.util.SparseArray;
 import android.view.autofill.AutofillId;
 import android.view.textclassifier.TextClassificationManager;
 import android.view.textclassifier.TextClassifier;
 import android.view.textclassifier.TextLanguage;
+import android.view.translation.TranslationCapability;
 import android.view.translation.TranslationContext;
 import android.view.translation.TranslationManager;
 import android.view.translation.TranslationRequest;
@@ -34,12 +38,21 @@ import android.view.translation.Translator;
 import android.view.translation.ViewTranslationRequest;
 import android.view.translation.ViewTranslationResponse;
 
+import androidx.annotation.RequiresApi;
+
 import com.android.internal.annotations.VisibleForTesting;
+import com.android.modules.utils.build.SdkLevel;
 
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 public class CellBroadcastTranslateManager {
@@ -53,6 +66,12 @@ public class CellBroadcastTranslateManager {
     // TODO: Confirm and adjust the appropriate value for the text classifier's
     //  language detection confidence threshold.
     private static final float MIN_LANGUAGE_DETECTION_CONFIDENCE_THRESHOLD = 0.85f;
+    private final AtomicBoolean mIsCapabilityCheckInProgress = new AtomicBoolean(false);
+    private final AtomicBoolean mIsResolvingTargetLanguage = new AtomicBoolean(false);
+    // Timeout duration for translation checks (to prevent UI hanging)
+    private static final long TRANSLATION_CHECK_TIMEOUT_MS = 400;
+    // Handler for timeout callbacks
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
 
     /**
      * A callback interface for {@link CellBroadcastTranslateManager} to communicate results back to
@@ -124,6 +143,20 @@ public class CellBroadcastTranslateManager {
          * unavailable.
          */
         PendingIntent getOnDeviceTranslationSettingsActivityIntent();
+
+        /**
+         * A wrapper method for
+         * {@link TranslationManager#getOnDeviceTranslationCapabilities(int, int)}.
+         * Returns a set of {@link TranslationCapability} describing the supported translation
+         * capabilities.
+         *
+         * @param sourceFormat The data format for the source data.
+         * @param targetFormat The data format for the target data.
+         * @return A set of supported capabilities.
+         */
+        @RequiresApi(Build.VERSION_CODES.S)
+        Set<TranslationCapability> getOnDeviceTranslationCapabilities(int sourceFormat,
+                int targetFormat);
     }
 
     // Default implementation using real TranslationManager
@@ -157,6 +190,16 @@ public class CellBroadcastTranslateManager {
             return (mManager != null) ? mManager.getOnDeviceTranslationSettingsActivityIntent()
                     : null;
         }
+
+        @Override
+        @RequiresApi(Build.VERSION_CODES.S)
+        public Set<TranslationCapability> getOnDeviceTranslationCapabilities(
+                int sourceFormat, int targetFormat) {
+            if (mManager != null && SdkLevel.isAtLeastS()) {
+                return mManager.getOnDeviceTranslationCapabilities(sourceFormat, targetFormat);
+            }
+            return Collections.emptySet();
+        }
     }
 
     /**
@@ -172,8 +215,8 @@ public class CellBroadcastTranslateManager {
          *
          * @param text The input string to detect the language from.
          * @return An {@link Optional} containing the detected {@link ULocale} if the detection
-         *         was successful and the confidence score is high enough. Otherwise, returns an
-         *         empty {@code Optional}.
+         * was successful and the confidence score is high enough. Otherwise, returns an
+         * empty {@code Optional}.
          */
         Optional<ULocale> detectLanguage(String text);
     }
@@ -214,10 +257,10 @@ public class CellBroadcastTranslateManager {
     /**
      * Constructs a new CellBroadcastTranslateManager.
      *
-     * @param context The application or activity context.
+     * @param context      The application or activity context.
      * @param mainExecutor The main thread executor for posting results back to the UI thread.
-     * @param callback The callback to report results to. This is typically the calling Activity
-     *                 or Dialog that implements {@link TranslateManagerCallback}.
+     * @param callback     The callback to report results to. This is typically the calling Activity
+     *                     or Dialog that implements {@link TranslateManagerCallback}.
      */
     public CellBroadcastTranslateManager(Context context, Executor mainExecutor,
             TranslateManagerCallback callback) {
@@ -447,6 +490,182 @@ public class CellBroadcastTranslateManager {
         } catch (Exception e) {
             Log.e(TAG, "Exception in getSettingsIntent", e);
             return null;
+        }
+    }
+
+    /**
+     * Checks if the system's TranslationManager service is available AND supports on-device
+     * translation asynchronously with a timeout.
+     *
+     * @param callback The callback to receive the result (true if supported) on the main thread.
+     */
+    public void checkOnDeviceTranslationCapability(Consumer<Boolean> callback) {
+        if (!isTranslationManagerAvailable()) {
+            mMainExecutor.execute(() -> callback.accept(false));
+            return;
+        }
+
+        if (mIsCapabilityCheckInProgress.getAndSet(true)) {
+            Log.d(TAG, "checkOnDeviceTranslationCapability: Already in progress, ignoring it");
+            return;
+        }
+
+        AtomicBoolean hasResponded = new AtomicBoolean(false);
+        final AtomicReference<Future<?>> futureRef = new AtomicReference<>();
+
+        Runnable timeoutRunnable = () -> {
+            if (hasResponded.compareAndSet(false, true)) {
+                Log.w(TAG, "checkOnDeviceTranslationCapability: Timed out.");
+                mIsCapabilityCheckInProgress.set(false); // Release lock
+                callback.accept(false); // Default to unsupported on timeout
+
+                Future<?> future = futureRef.get();
+                if (future != null) {
+                    future.cancel(true);
+                }
+            }
+        };
+
+        mMainHandler.postDelayed(timeoutRunnable, TRANSLATION_CHECK_TIMEOUT_MS);
+
+        Runnable task = () -> {
+            boolean isSupported = false;
+            try {
+                if (SdkLevel.isAtLeastS()) {
+                    try {
+                        if (Thread.currentThread().isInterrupted()) return;
+
+                        Set<TranslationCapability> capabilities =
+                                mTranslationManagerWrapper.getOnDeviceTranslationCapabilities(
+                                        TranslationSpec.DATA_FORMAT_TEXT,
+                                        TranslationSpec.DATA_FORMAT_TEXT);
+                        if (capabilities != null && !capabilities.isEmpty()) {
+                            isSupported = true;
+                        } else {
+                            Log.w(TAG, "checkOnDeviceTranslationCapability: empty.");
+                        }
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error checking translation capabilities", e);
+                    }
+                }
+            } finally {
+                final boolean finalResult = isSupported;
+                mMainExecutor.execute(() -> {
+                    if (hasResponded.compareAndSet(false, true)) {
+                        mMainHandler.removeCallbacks(timeoutRunnable);
+                        mIsCapabilityCheckInProgress.set(false);
+                        callback.accept(finalResult);
+                    }
+                });
+            }
+        };
+
+        if (mExecutor instanceof ExecutorService) {
+            futureRef.set(((ExecutorService) mExecutor).submit(task));
+        } else {
+            mExecutor.execute(task);
+        }
+    }
+
+    /**
+     * Checks if the system locale is Traditional Chinese (Taiwan, Hong Kong, or Hant script).
+     */
+    private boolean isTraditionalChinese(Locale locale) {
+        if (locale == null) {
+            return false;
+        }
+        if ("zh".equalsIgnoreCase(locale.getLanguage())) {
+            return "Hant".equalsIgnoreCase(locale.getScript())
+                    || "TW".equalsIgnoreCase(locale.getCountry())
+                    || "HK".equalsIgnoreCase(locale.getCountry());
+        }
+        return false;
+    }
+
+    /**
+     * Resolves the target ULocale for translation based on the system locale asynchronously
+     * with a timeout.
+     *
+     * @param systemLocale The device's system locale.
+     * @param callback     The callback to receive the resolved target ULocale on the main thread.
+     */
+    public void resolveTargetLanguage(Locale systemLocale, Consumer<ULocale> callback) {
+        if (systemLocale == null) {
+            mMainExecutor.execute(() -> callback.accept(ULocale.getDefault()));
+            return;
+        }
+
+        if (mIsResolvingTargetLanguage.getAndSet(true)) {
+            Log.d(TAG, "resolveTargetLanguage: Already in progress, ignoring it.");
+            return;
+        }
+
+        AtomicBoolean hasResponded = new AtomicBoolean(false);
+        ULocale defaultFallback = new ULocale(systemLocale.getLanguage());
+        final AtomicReference<Future<?>> futureRef = new AtomicReference<>();
+
+        Runnable timeoutRunnable = () -> {
+            if (hasResponded.compareAndSet(false, true)) {
+                Log.w(TAG, "resolveTargetLanguage: Timed out.");
+                mIsResolvingTargetLanguage.set(false);
+                callback.accept(defaultFallback);
+                Future<?> future = futureRef.get();
+                if (future != null) {
+                    future.cancel(true);
+                }
+            }
+        };
+
+        mMainHandler.postDelayed(timeoutRunnable, TRANSLATION_CHECK_TIMEOUT_MS);
+
+        Runnable task = () -> {
+            ULocale targetLocale = defaultFallback;
+            try {
+                if (Thread.currentThread().isInterrupted()) {
+                    return;
+                }
+                boolean isTraditional = isTraditionalChinese(systemLocale);
+                if (isTraditional) {
+                    if (SdkLevel.isAtLeastS() && isTranslationManagerAvailable()
+                            && getSettingsIntent() != null) {
+                        try {
+                            Set<TranslationCapability> capabilities =
+                                    mTranslationManagerWrapper.getOnDeviceTranslationCapabilities(
+                                            TranslationSpec.DATA_FORMAT_TEXT,
+                                            TranslationSpec.DATA_FORMAT_TEXT);
+                            if (capabilities != null) {
+                                for (TranslationCapability capability : capabilities) {
+                                    if (capability == null) continue;
+                                    TranslationSpec targetSpec = capability.getTargetSpec();
+                                    if (targetSpec == null) continue;
+                                    ULocale locale = targetSpec.getLocale();
+                                    if (locale != null && isTraditionalChinese(locale.toLocale())) {
+                                        targetLocale = locale;
+                                        break;
+                                    }
+                                }
+                            }
+                        } catch (Exception e) {
+                            Log.e(TAG, "Exception in getOnDeviceTranslationCapabilities", e);
+                        }
+                    }
+                }
+            } finally {
+                final ULocale finalTargetLocale = targetLocale;
+                mMainExecutor.execute(() -> {
+                    if (hasResponded.compareAndSet(false, true)) {
+                        mMainHandler.removeCallbacks(timeoutRunnable);
+                        mIsResolvingTargetLanguage.set(false);
+                        callback.accept(finalTargetLocale);
+                    }
+                });
+            }
+        };
+
+        if (mExecutor instanceof ExecutorService) {
+            futureRef.set(((ExecutorService) mExecutor).submit(task));
+        } else {
+            mExecutor.execute(task);
         }
     }
 }
