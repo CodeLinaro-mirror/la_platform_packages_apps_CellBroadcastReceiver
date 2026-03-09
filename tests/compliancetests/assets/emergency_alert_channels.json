@@ -2398,14 +2398,12 @@
       "title": "Warning alert",
       "default_value": "true",
       "toggle_avail": "true",
-      "alert_type":"notification",
       "end_channel": "4372"
     },
     "4384": {
       "title": "Warning alert",
       "default_value": "true",
       "toggle_avail": "true",
-      "alert_type":"notification",
       "filter_language": "language_setting",
       "end_channel": "4385"
     },
@@ -2413,7 +2411,6 @@
       "title": "Warning alert",
       "default_value": "true",
       "toggle_avail": "true",
-      "alert_type":"notification",
       "filter_language": "language_setting",
       "end_channel": "922"
     },
@@ -4946,23 +4943,23 @@
     },
     "4381": {
       "title": "Exercise",
-      "default_value": "true",
+      "default_value": "false",
       "toggle_avail": "true"
     },
     "4394": {
       "title": "Exercise",
-      "default_value": "true",
+      "default_value": "false",
       "toggle_avail": "true",
       "filter_language": "language_setting"
     },
     "4398": {
       "title": "State/Local Test",
-      "default_value": "true",
+      "default_value": "false",
       "toggle_avail": "true"
     },
     "4399": {
       "title": "State/Local Test",
-      "default_value": "true",
+      "default_value": "false",
       "toggle_avail": "true",
       "filter_language": "language_setting"
     },
@@ -5064,6 +5061,85 @@
       "title": "Test Alert",
       "default_value": "false",
       "toggle_avail": "true"
+    }
+  },
+  "cyprus": {
+    "4370": {
+      "title": "CY-Alert Level-1",
+      "default_value": "true",
+      "toggle_avail": "false"
+    },
+    "4383": {
+      "title": "CY-Alert Level-1",
+      "default_value": "true",
+      "toggle_avail": "false",
+      "filter_language": "language_setting"
+    },
+    "4371": {
+      "title": "CY-Alert Level-2",
+      "default_value": "true",
+      "toggle_avail": "false"
+    },
+    "4384": {
+      "title": "CY-Alert Level-2",
+      "default_value": "true",
+      "toggle_avail": "false",
+      "filter_language": "language_setting"
+    },
+    "4375": {
+      "title": "CY-Alert Level-3",
+      "default_value": "true",
+      "toggle_avail": "false"
+    },
+    "4388": {
+      "title": "CY-Alert Level-3",
+      "default_value": "true",
+      "toggle_avail": "false",
+      "filter_language": "language_setting"
+    },
+    "4396": {
+      "title": "CY-Alert Level-4",
+      "default_value": "true",
+      "toggle_avail": "true"
+    },
+    "4397": {
+      "title": "CY-Alert Level-4",
+      "default_value": "true",
+      "toggle_avail": "true",
+      "filter_language": "language_setting"
+    },
+    "4379": {
+      "title": "CY-Alert Child Abduction",
+      "default_value": "true",
+      "toggle_avail": "true"
+    },
+    "4392": {
+      "title": "CY-Alert Child Abduction",
+      "default_value": "true",
+      "toggle_avail": "true",
+      "filter_language": "language_setting"
+    },
+    "4380": {
+      "title": "CY-Alert - Test",
+      "default_value": "false",
+      "toggle_avail": "true"
+    },
+    "4393": {
+      "title": "CY-Alert - Test",
+      "default_value": "false",
+      "toggle_avail": "true",
+      "filter_language": "language_setting"
+    },
+    "4381": {
+      "title": "CY-Alert Exercise",
+      "default_value": "false",
+      "toggle_avail": "true"
+    },
+    "4394": {
+      "title": "CY-Alert Exercise",
+      "default_value": "false",
+      "toggle_avail": "true",
+      "filter_language": "language_setting"
     }
   }
 }
