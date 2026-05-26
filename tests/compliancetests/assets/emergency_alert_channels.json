@@ -1694,71 +1694,71 @@
       "alert_type":"notification"
     },
     "4370": {
-      "title": "",
+      "title": "Emergency Alert",
       "default_value": "true",
       "toggle_avail": "false"
     },
     "4383": {
-      "title": "",
+      "title": "Emergency Alert",
       "default_value": "true",
       "toggle_avail": "false"
     },
     "919": {
-      "title": "",
+      "title": "Emergency Alert",
       "default_value": "true",
       "toggle_avail": "false"
     },
     "4371": {
-      "title": "",
+      "title": "Extreme Alert",
       "default_value": "true",
       "toggle_avail": "true",
       "end_channel": "4372"
     },
     "4384": {
-      "title": "",
+      "title": "Extreme Alert",
       "default_value": "true",
       "toggle_avail": "true",
       "end_channel": "4385"
     },
     "4373": {
-      "title": "",
+      "title": "Severe Alert",
       "default_value": "true",
       "toggle_avail": "true",
       "end_channel": "4378"
     },
     "4386": {
-      "title": "",
+      "title": "Severe Alert",
       "default_value": "true",
       "toggle_avail": "true",
       "end_channel": "4391"
     },
     "4379": {
-      "title": "",
+      "title": "Amber Alert Messages in Spanish",
       "default_value": "true",
       "toggle_avail": "true"
     },
     "4380": {
-      "title": "",
+      "title": "Test Alert Messages in Spanish",
       "default_value": "false",
       "toggle_avail": "false"
     },
     "519": {
-      "title": "",
+      "title": "Test Alert Messages in Spanish",
       "default_value": "false",
       "toggle_avail": "false"
     },
     "4381": {
-      "title": "",
+      "title": "Exercise Alert Messages in Spanish",
       "default_value": "true",
       "toggle_avail": "true"
     },
     "6400": {
-      "title": "",
+      "title": "Information Messages in Spanish",
       "default_value": "true",
       "toggle_avail": "true"
     },
     "4396": {
-      "title": "",
+      "title": "Reserved for future deployments",
       "default_value": "true",
       "toggle_avail": "true",
       "end_channel": "4399"
@@ -4247,16 +4247,94 @@
       "toggle_avail": "true"
     }
   },
-  "hungary_telekom": {
+  "hungary": {
     "4370": {
-      "title": "Presidential alert",
+      "title": "Emergency alert",
       "default_value": "true",
       "toggle_avail": "false"
     },
     "4383": {
-      "title": "Presidential alert",
+      "title": "Emergency alert",
       "default_value": "true",
-      "toggle_avail": "false"
+      "toggle_avail": "false",
+      "filter_language": "language_setting"
+    },
+    "4372": {
+      "title": "Extreme alert",
+      "default_value": "true",
+      "toggle_avail": "true"
+    },
+    "4385": {
+      "title": "Extreme alert",
+      "default_value": "true",
+      "toggle_avail": "true",
+      "filter_language": "language_setting"
+    },
+    "4378": {
+      "title": "Severe alert",
+      "default_value": "true",
+      "toggle_avail": "true"
+    },
+    "4391": {
+      "title": "Severe alert",
+      "default_value": "true",
+      "toggle_avail": "true",
+      "filter_language": "language_setting"
+    },
+    "4379": {
+      "title": "Missing person",
+      "default_value": "true",
+      "toggle_avail": "true"
+    },
+    "4392": {
+      "title": "Missing person",
+      "default_value": "true",
+      "toggle_avail": "true",
+      "filter_language": "language_setting"
+    },
+    "4375": {
+      "title": "Silent alert",
+      "default_value": "true",
+      "toggle_avail": "true"
+    },
+    "4388": {
+      "title": "Silent alert",
+      "default_value": "true",
+      "toggle_avail": "true",
+      "filter_language": "language_setting"
+    },
+    "4396": {
+      "title": "Public safety warning",
+      "default_value": "true",
+      "toggle_avail": "true"
+    },
+    "4397": {
+      "title": "Public safety warning",
+      "default_value": "true",
+      "toggle_avail": "true",
+      "filter_language": "language_setting"
+    },
+    "4398": {
+      "title": "Test message",
+      "default_value": "false",
+      "toggle_avail": "true"
+    },
+    "4399": {
+      "title": "Test message",
+      "default_value": "false",
+      "toggle_avail": "true",
+      "filter_language": "language_setting"
+    },
+    "4381": {
+      "title": "Exercise alert",
+      "default_value": "false",
+      "toggle_avail": "true"
+    },
+    "4394": {
+      "title": "Exercise alert",
+      "default_value": "false",
+      "toggle_avail": "true",
+      "filter_language": "language_setting"
     }
   },
   "croatia_hrvatski": {
@@ -4636,71 +4714,71 @@
   },
   "mexico": {
     "4370": {
-      "title": "",
+      "title": "Emergency Alert",
       "default_value": "true",
       "toggle_avail": "false"
     },
     "4383": {
-      "title": "",
+      "title": "Emergency Alert",
       "default_value": "true",
       "toggle_avail": "false"
     },
     "919": {
-      "title": "",
+      "title": "Emergency Alert",
       "default_value": "true",
       "toggle_avail": "false"
     },
     "4371": {
-      "title": "",
+      "title": "Extreme Alert",
       "default_value": "true",
       "toggle_avail": "true",
       "end_channel": "4372"
     },
     "4384": {
-      "title": "",
+      "title": "Extreme Alert",
       "default_value": "true",
       "toggle_avail": "true",
       "end_channel": "4385"
     },
     "4373": {
-      "title": "",
+      "title": "Severe Alert",
       "default_value": "true",
       "toggle_avail": "true",
       "end_channel": "4378"
     },
     "4386": {
-      "title": "",
+      "title": "Severe Alert",
       "default_value": "true",
       "toggle_avail": "true",
       "end_channel": "4391"
     },
     "4379": {
-      "title": "",
+      "title": "Amber Alert Messages in Spanish",
       "default_value": "true",
       "toggle_avail": "true"
     },
     "4380": {
-      "title": "",
+      "title": "Test Alert Messages in Spanish",
       "default_value": "false",
       "toggle_avail": "false"
     },
     "519": {
-      "title": "",
+      "title": "Test Alert Messages in Spanish",
       "default_value": "false",
       "toggle_avail": "false"
     },
     "4381": {
-      "title": "",
+      "title": "Exercise Alert Messages in Spanish",
       "default_value": "true",
       "toggle_avail": "true"
     },
     "6400": {
-      "title": "",
+      "title": "Information Messages in Spanish",
       "default_value": "true",
       "toggle_avail": "true"
     },
     "4396": {
-      "title": "",
+      "title": "Reserved for future deployments",
       "default_value": "true",
       "toggle_avail": "true",
       "end_channel": "4399"
